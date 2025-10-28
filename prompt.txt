@@ -1,0 +1,229 @@
+3) Estructura Clean Architecture (feature-first) para pokemon_cards
+Objetivo: generar la estructura de carpetas Clean Architecture para la feature “pokemon_cards”.
+
+Tareas:
+1) Crea árbol:
+lib/pokemon_cards/
+  domain/
+    entities/pokemon_card.dart
+    repositories/pokemon_card_repository.dart
+  data/
+    models/pokemon_card_model.dart
+    repositories/pokemon_card_repository_impl.dart
+  bloc/
+    pokemon_card_bloc.dart
+    pokemon_card_event.dart
+    pokemon_card_state.dart
+  widgets/
+    card_list_item.dart
+    bottom_loader.dart
+  view/
+    cards_page.dart
+    cards_view.dart
+
+2) Añade encabezados TODO y comentarios en cada archivo con su responsabilidad.
+
+3) No importar Flutter en dominio. Evitar dependencias cruzadas indebidas.
+
+Criterios de aceptación:
+- `flutter analyze` sin issues.
+- Árbol existe y compila con stubs mínimos.
+
+Entregables:
+- Árbol de carpetas y plantillas mínimas por archivo (clases vacías con TODO).
+
+4) Dominio: entidad y contrato del repositorio
+Objetivo: implementar dominio puro para Pokémon Cards.
+
+Tareas:
+1) En lib/pokemon_cards/domain/entities/pokemon_card.dart:
+   - class PokemonCard extends Equatable
+   - Campos: id (String), name (String), imageUrl (String), hp (String?), supertype (String?)
+   - props de Equatable
+
+2) En lib/pokemon_cards/domain/repositories/pokemon_card_repository.dart:
+   - abstract class PokemonCardRepository
+   - Future<List<PokemonCard>> getCards({required int page, int pageSize = 20});
+
+3) Documenta con comentarios breves el propósito de cada clase/método.
+
+Criterios de aceptación:
+- Sin imports de Flutter en dominio.
+- Compila y pasa analyze.
+
+Entregables:
+- Código final de entidad y repositorio (copiable).
+
+5) Datos: modelo y repositorio concreto con Dio
+Objetivo: implementar la capa de datos que consume la API de Pokémon TCG.
+
+Tareas:
+1) Modelo (lib/pokemon_cards/data/models/pokemon_card_model.dart):
+   - PokemonCardModel (id, name, images: CardImagesModel, hp?, supertype?)
+   - factory PokemonCardModel.fromJson(Map<String, dynamic>)
+   - toEntity() -> PokemonCard
+   - CardImagesModel { small, large } + fromJson
+
+2) Repositorio (lib/pokemon_cards/data/repositories/pokemon_card_repository_impl.dart):
+   - class PokemonCardRepositoryImpl implements PokemonCardRepository
+   - Recibe Dio por constructor (inyectar createDio() por defecto)
+   - GET /cards con query: { page, pageSize, orderBy: 'name' }
+   - Mapear response.data['data'] (List) -> List<PokemonCard>
+   - try/catch DioException -> Exception con mensaje claro
+
+3) Usa lib/core/network/dio_client.dart para crear Dio. No mezclar UI aquí.
+
+Criterios de aceptación:
+- Si la respuesta viene vacía, retornar [] (no lanzar error).
+- Manejo de errores consistente.
+- `flutter analyze` OK.
+
+Entregables:
+- Código completo de ambos archivos (copiable)
+- Breve justificación (2 bullets)
+
+6) Aplicación (BLoC): estados, eventos y lógica de scroll infinito
+Objetivo: crear el BLoC con throttling y paginación.
+
+Tareas:
+1) Estados (lib/pokemon_cards/bloc/pokemon_card_state.dart):
+   - enum PokemonCardStatus { initial, success, failure }
+   - class PokemonCardState extends Equatable { status, cards: List<PokemonCard>, hasReachedMax: bool }
+   - copyWith(...)
+
+2) Eventos (lib/pokemon_cards/bloc/pokemon_card_event.dart):
+   - sealed class PokemonCardEvent
+   - final class CardsFetched extends PokemonCardEvent
+
+3) Bloc (lib/pokemon_cards/bloc/pokemon_card_bloc.dart):
+   - Inyectar PokemonCardRepository
+   - `_currentPage = 1`
+   - throttleDroppable(Duration(milliseconds: 100)) con bloc_concurrency + stream_transform
+   - on<CardsFetched>:
+     * initial: carga página 1, set success, incrementar _currentPage
+     * success: cargar más, concatenar; si vacío -> hasReachedMax = true
+     * failure: set failure
+
+4) Comentarios sobre por qué throttleDroppable evita flood de eventos.
+
+Criterios de aceptación:
+- Lógica de paginación reproducible.
+- No se solicitan más páginas tras hasReachedMax.
+- `flutter analyze` OK.
+
+Entregables:
+- Código final de estado, evento y bloc (copiable).
+
+7) Presentación (UI): ListView.builder, ScrollController y widgets
+Objetivo: construir UI reactiva y eficiente.
+
+Tareas:
+1) `CardsView` (lib/pokemon_cards/view/cards_view.dart):
+   - StatefulWidget con ScrollController
+   - initState(): addListener(_onScroll); dispose() correcto
+   - BlocBuilder<PokemonCardBloc, PokemonCardState>:
+     * initial: CircularProgressIndicator centrado
+     * failure: Text de error centrado
+     * success:
+        - ListView.builder con controller
+        - itemCount = hasReachedMax ? cards.length : cards.length + 1
+        - if index >= cards.length => BottomLoader(); else CardListItem(card)
+   - _isBottom: al 90% del scroll dispara CardsFetched
+
+2) `CardsPage` (lib/pokemon_cards/view/cards_page.dart):
+   - BlocProvider con PokemonCardRepositoryImpl()
+   - Dispatch inicial: ..add(CardsFetched())
+
+3) Widgets:
+   - `CardListItem` (lib/pokemon_cards/widgets/card_list_item.dart):
+     * Image.network(card.imageUrl) con loadingBuilder y errorBuilder
+     * Title: name; Subtitle: "HP: ${hp ?? 'N/A'} - ${supertype ?? ''}"
+     * Card + ListTile (densidad compacta)
+   - `BottomLoader` (lib/pokemon_cards/widgets/bottom_loader.dart):
+     * CircularProgressIndicator pequeño y padding
+
+Criterios de aceptación:
+- Sin overflow en celdas (usar ellipsis si necesario).
+- Suavidad de scroll y carga incremental.
+- `flutter analyze` OK.
+
+Entregables:
+- Código final de cards_view.dart, cards_page.dart, card_list_item.dart, bottom_loader.dart
+
+8) Integración en App, tema Material 3 y ejecución
+Objetivo: integrar la feature en la App raíz y correr la app.
+
+Tareas:
+1) En lib/app/view/app.dart:
+   - Importa `CardsPage`
+   - MaterialApp con:
+     * useMaterial3: true
+     * colorScheme: ColorScheme.fromSeed(seedColor: Color(0xFF13B9FF))
+     * debugShowCheckedModeBanner: false
+   - home: const CardsPage()
+
+2) Ejecuta sabor dev:
+   flutter run --flavor development -t lib/main_development.dart
+
+3) Verifica:
+   - La app abre con AppBar "PokéCard Dex" y lista inicial cargada.
+   - Al hacer scroll se piden más páginas sin bloquearse.
+   - Sin errores en consola.
+
+Criterios de aceptación:
+- App arranca y lista se pagina correctamente.
+- `flutter analyze` y `flutter run` sin fallos.
+
+Entregables:
+- Diff/fragmento de app.dart actualizado
+- Log/confirmación de arranque OK
+
+9) Pull-to-Refresh (bonus robustez)
+Objetivo: permitir refresco manual.
+
+Tareas:
+1) Nuevo evento: `CardsRefreshed`
+2) Bloc: manejador que:
+   - _currentPage = 1
+   - hasReachedMax = false
+   - cards = []
+   - vuelve a cargar página 1 -> success
+
+3) UI:
+   - En CardsView, envolver ListView en RefreshIndicator
+   - onRefresh: dispatch CardsRefreshed, esperar a que termine
+
+Criterios de aceptación:
+- Pull-to-refresh limpia lista y vuelve a página 1.
+- Sin parpadeos (manejo de estados cuidadoso).
+
+Entregables:
+- Cambios en bloc + cards_view.dart (snippets copypaste)
+
+10) Calidad asistida por IA (commit) + prueba mínima de Bloc
+Objetivo: usar Gemini para commit con checklist de calidad y crear pruebas básicas.
+
+Tareas:
+1) Instalación test/mocks:
+   flutter pub add dev:bloc_test mocktail
+
+2) Crea test: test/pokemon_cards/pokemon_card_bloc_test.dart
+   - Mock de PokemonCardRepository
+   - Caso éxito: repositorio devuelve lista (p.ej., 20 items) dos veces; se espera initial->success con items; luego success concatenado.
+   - Caso límite: repositorio devuelve [] -> hasReachedMax = true
+   - Caso error: repositorio lanza -> state.failure
+
+3) Flujo de commit IA:
+   git add .
+   gemini
+   /commit
+   - Asegúrate de que formatea, analiza y corre tests.
+   - Aprueba mensaje de commit sugerido.
+
+Criterios de aceptación:
+- Pruebas pasan localmente.
+- /commit ejecuta format/analyze/test y genera mensaje de commit.
+
+Entregables:
+- Archivo de test (copiable)
+- Mensaje de commit final
