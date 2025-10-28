@@ -1,3 +1,5 @@
+// ignore_for_file: inference_failure_on_function_invocation
+
 import 'package:dio/dio.dart';
 import 'package:pokecard_dex/pokemon_cards/data/models/pokemon_card_model.dart';
 import 'package:pokecard_dex/pokemon_cards/domain/entities/pokemon_card.dart';
@@ -53,9 +55,11 @@ class PokemonCardRepositoryImpl implements PokemonCardRepository {
       if (response.statusCode == 200 && response.data != null) {
         final results = response.data['data'] as List;
         final cards = results
-            .map((cardData) =>
-                PokemonCardModel.fromJson(cardData as Map<String, dynamic>)
-                    .toEntity())
+            .map(
+              (cardData) => PokemonCardModel.fromJson(
+                cardData as Map<String, dynamic>,
+              ).toEntity(),
+            )
             .toList();
         return cards;
       } else {
@@ -97,9 +101,11 @@ class PokemonCardRepositoryImpl implements PokemonCardRepository {
       if (response.statusCode == 200 && response.data != null) {
         final results = response.data['data'] as List;
         final cards = results
-            .map((cardData) =>
-                PokemonCardModel.fromJson(cardData as Map<String, dynamic>)
-                    .toEntity())
+            .map(
+              (cardData) => PokemonCardModel.fromJson(
+                cardData as Map<String, dynamic>,
+              ).toEntity(),
+            )
             .toList();
         return cards;
       } else {

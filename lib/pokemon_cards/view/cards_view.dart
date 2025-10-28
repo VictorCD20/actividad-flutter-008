@@ -100,10 +100,8 @@ class _CardsViewState extends State<CardsView> {
                 return const Center(child: Text('No se encontraron cartas'));
               }
               return RefreshIndicator(
-                onRefresh: () {
-                  final bloc = context.read<PokemonCardBloc>();
-                  bloc.add(CardsRefreshed());
-                  return bloc.stream.firstWhere((e) => e.status != PokemonCardStatus.initial);
+                onRefresh: () async {
+                  context.read<PokemonCardBloc>().add(CardsRefreshed());
                 },
                 child: ListView.builder(
                   controller: _scrollController,
